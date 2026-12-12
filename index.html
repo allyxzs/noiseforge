@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoiseForge — gerador de ruído procedural e texturas para jogos</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0a1e21;color:#e6f2f0}
+  header{display:flex;align-items:center;gap:14px;padding:16px 20px;background:#0f2b2f;border-bottom:3px solid #f59e0b;flex-wrap:wrap}
+  #mascot{width:48px;height:48px;image-rendering:pixelated;background:#16414a;border-radius:8px;padding:4px}
+  h1{margin:0;font-size:1.7rem} h1 .forge{color:#f59e0b}
+  .sub{opacity:.88;font-size:.95rem;margin-top:2px;max-width:920px}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+  main>*{min-width:0}
+  .full{grid-column:1/-1}
+  .card{background:#0f2b2f;border:1px solid #1f4a4f;border-radius:12px;padding:14px;margin-bottom:16px}
+  .card h2{margin:0 0 10px;font-size:1.05rem;color:#fbbf24}
+  label{display:block;font-size:.85rem;margin:10px 0 4px;opacity:.92}
+  input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #2b6268;background:#0a1e21;color:#e6f2f0;font:inherit;min-width:0}
+  input[type=color]{height:40px;padding:3px;cursor:pointer}
+  input[type=range]{padding:0;accent-color:#14b8a6}
+  input[type=checkbox]{width:auto;accent-color:#14b8a6;transform:scale(1.25);margin-right:6px}
+  button{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:9px 13px;cursor:pointer;font-size:.92rem}
+  button:hover{background:#14b8a6} button.sec{background:#1f4a4f} button.sec:hover{background:#2b6268}
+  button.destaque{background:#b45309} button.destaque:hover{background:#d97706}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .row>*{flex:1 1 auto;min-width:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  #msg{min-height:1.4em;margin-top:10px;color:#fcd34d;overflow-wrap:anywhere}
+  .legenda{font-size:.8rem;opacity:.87;margin-top:8px;line-height:1.55}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:10px}
+  .stat{background:#0a1e21;border:1px solid #1f4a4f;border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:1.02rem;color:#fbbf24;overflow-wrap:anywhere}
+  .stat span{font-size:.75rem;opacity:.87}
+  .lista{list-style:none;margin:0;padding:0}
+  .lista li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #1f4a4f;flex-wrap:wrap}
+  .lista .txt{overflow-wrap:anywhere;min-width:0}
+  .lista .botoes{display:flex;gap:5px;flex-wrap:wrap}
+  .mini{background:transparent;border:1px solid #2b6268;color:#d7efec;padding:3px 8px;font-size:.82rem;border-radius:6px;cursor:pointer}
+  .mini:hover{background:#1f4a4f} .mini.excluir:hover{background:#8c3b4e}
+  .vazio{opacity:.75;font-size:.9rem}
+  .presetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px}
+  .paramRow{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center;margin-top:8px}
+  .paramRow label{margin:0}
+  .paramRow input[type=range]{grid-column:1/-1}
+  .checkRow{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+  .checkRow label{display:flex;align-items:center;margin:0;cursor:pointer}
+  #canvasPrincipal,#canvasComparacao{width:100%;height:auto;display:block;border:1px solid #1f4a4f;border-radius:10px;background:#000;image-rendering:pixelated}
+  #histograma{width:100%;height:auto;display:block;margin-top:10px;background:#0a1e21;border:1px solid #1f4a4f;border-radius:10px}
+  .comparacaoGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .comparacaoGrid figure{margin:0;min-width:0}
+  .comparacaoGrid figcaption{font-size:.82rem;opacity:.9;margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+  #gradientePaleta{height:26px;border-radius:8px;border:1px solid #2b6268;margin-top:8px}
+  .stopRow{display:grid;grid-template-columns:96px 1fr auto;gap:8px;margin-top:6px;align-items:end}
+  #snippet{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;line-height:1.45;white-space:pre}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  @media (max-width:480px){.grid2{grid-template-columns:1fr}.comparacaoGrid{grid-template-columns:1fr}.stopRow{grid-template-columns:82px 1fr auto}}
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" aria-label="Mascote Lia"></canvas>
+  <div>
+    <h1>Noise<span class="forge">Forge</span></h1>
+    <div class="sub">Gerador de ruído procedural e texturas para jogos — value, Perlin, Simplex, Worley e ruído branco com fBm, domain warping e modo tileable sem costura, paleta editável por paradas, presets de terreno, nuvens, mármore, ilha, caverna e madeira, e exportação em PNG, heightmap, JSON e snippet JS.</div>
+  </div>
+</header>
+<main>
+  <section class="full">
+    <div class="card">
+      <h2>🌊 Conjunto de parâmetros</h2>
+      <div class="row" style="margin-top:0">
+        <div style="flex:2 1 220px"><label for="nomeConjunto" style="margin-top:0">Nome do conjunto</label><input id="nomeConjunto" type="text" placeholder="Ex.: Terreno do meu jogo"></div>
+        <div style="flex:0 1 auto;align-self:end"><button id="btnExemplo" class="sec">📂 Exemplo: terreno (seed 42)</button></div>
+        <div style="flex:0 1 auto;align-self:end"><button id="btnBiblioteca">💾 Salvar na biblioteca</button></div>
+      </div>
+      <div id="msg" role="status"></div>
+      <div class="row">
+        <button id="btnExportar" class="destaque">⬇ Exportar JSON</button>
+        <button id="btnImportar" class="sec">⬆ Importar JSON…</button>
+        <input id="fileImport" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="legenda">A página abre com o <b>preset de terreno, seed 42</b> — um <b>exemplo genérico</b> para brincar sem medo, não é o mapa oficial de nenhum jogo. Tudo fica salvo automaticamente no navegador.</div>
+      <h2 style="margin-top:16px">📚 Biblioteca</h2>
+      <ul class="lista" id="listaBiblioteca"></ul>
+      <p class="vazio" id="bibVazia">Nenhum conjunto guardado ainda. Salve o atual para reutilizar depois.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" id="cardPresets">
+      <h2>🎛️ Presets de uso</h2>
+      <div class="presetGrid">
+        <button type="button" class="presetBtn" data-preset="terreno">⛰️ Terreno</button>
+        <button type="button" class="presetBtn sec" data-preset="nuvens">☁️ Nuvens</button>
+        <button type="button" class="presetBtn sec" data-preset="marmore">🏛️ Mármore</button>
+        <button type="button" class="presetBtn sec" data-preset="ilha">🏝️ Ilha</button>
+        <button type="button" class="presetBtn sec" data-preset="caverna">🕳️ Caverna</button>
+        <button type="button" class="presetBtn sec" data-preset="madeira">🪵 Madeira</button>
+      </div>
+      <div class="legenda">Cada preset configura algoritmo, parâmetros, paleta e transformação de uma vez. O preset <b>terreno</b> também volta para a <b>seed 42</b> e o tamanho 256 (referência determinística); os outros mantêm a sua seed atual.</div>
+      <div class="grid2">
+        <div><label for="algoritmo">Algoritmo</label>
+          <select id="algoritmo">
+            <option value="value">Value noise</option>
+            <option value="perlin">Perlin (gradiente)</option>
+            <option value="simplex">Simplex 2D</option>
+            <option value="worley-f1">Worley / celular F1</option>
+            <option value="worley-f2f1">Worley F2−F1</option>
+            <option value="white">Ruído branco</option>
+          </select></div>
+        <div><label for="transformacao">Transformação</label>
+          <select id="transformacao">
+            <option value="nenhum">Nenhuma</option>
+            <option value="marmore">Mármore (seno + turbulência)</option>
+            <option value="ilha">Ilha (queda radial)</option>
+            <option value="caverna">Caverna (limiar, 2 cores)</option>
+            <option value="madeira">Madeira (anéis)</option>
+          </select></div>
+      </div>
+      <div id="params"></div>
+      <div class="row"><button id="btnSeedAleatoria" class="sec" type="button">🎲 Seed aleatória</button></div>
+      <div class="grid2">
+        <div><label for="tamanho">Tamanho do canvas</label>
+          <select id="tamanho">
+            <option value="128">128 × 128</option>
+            <option value="256" selected>256 × 256</option>
+            <option value="512">512 × 512</option>
+          </select></div>
+        <div class="checkRow">
+          <label><input id="tileable" type="checkbox">Tileable (sem costura)</label>
+          <label><input id="inverter" type="checkbox">Inverter</label>
+        </div>
+      </div>
+      <div class="legenda"><b>Escala</b> = ciclos do ruído ao longo do canvas. <b>fBm</b>: cada oitava multiplica a frequência pela <b>lacunaridade</b> e a amplitude pelo <b>ganho</b>. <b>Warp</b> (domain warping) distorce as coordenadas com outro ruído — 0 desliga. <b>Tileable</b> embrulha a grade por período inteiro (frequências arredondadas para inteiro; no Simplex, crossfade toroidal de 4 cópias), então as bordas opostas saem idênticas e a textura repete sem costura. Transformações radiais (ilha/madeira) quebram a repetição por natureza. O <b>ruído branco</b> é por pixel: escala e oitavas não se aplicam a ele.</div>
+    </div>
+
+    <div class="card" id="cardPaleta">
+      <h2>🎨 Paleta por paradas</h2>
+      <div class="presetGrid">
+        <button type="button" class="paletaBtn sec" data-paleta="cinza">⬛ Cinza</button>
+        <button type="button" class="paletaBtn sec" data-paleta="terreno">⛰️ Terreno</button>
+        <button type="button" class="paletaBtn sec" data-paleta="lava">🌋 Lava</button>
+        <button type="button" class="paletaBtn sec" data-paleta="gelo">🧊 Gelo</button>
+        <button type="button" class="paletaBtn sec" data-paleta="nuvens">☁️ Nuvens</button>
+        <button type="button" class="paletaBtn sec" data-paleta="mapa-antigo">🗺️ Mapa antigo</button>
+      </div>
+      <div id="gradientePaleta" aria-label="Prévia do gradiente da paleta"></div>
+      <div class="legenda">Cada parada tem <b>posição</b> (0–1) e <b>cor</b>. Entre paradas, a cor interpola linearmente em RGB; exatamente na parada, a cor é a da parada. A paleta atual é <b id="nomePaleta">terreno</b>.</div>
+      <div id="paradas"></div>
+      <div class="row"><button id="btnAddParada" class="sec" type="button">➕ Adicionar parada</button></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" id="cardCanvas">
+      <h2>🖼️ Textura gerada</h2>
+      <canvas id="canvasPrincipal" width="256" height="256" aria-label="Textura de ruído gerada"></canvas>
+      <div class="stats">
+        <div class="stat"><b id="stMedia">–</b><span>média (0–1)</span></div>
+        <div class="stat"><b id="stDesvio">–</b><span>desvio-padrão</span></div>
+        <div class="stat"><b id="stMin">–</b><span>mínimo</span></div>
+        <div class="stat"><b id="stMax">–</b><span>máximo</span></div>
+        <div class="stat"><b id="stCores">–</b><span>cores distintas</span></div>
+      </div>
+      <canvas id="histograma" width="640" height="180" aria-label="Histograma dos valores (16 faixas)"></canvas>
+      <div class="legenda">Histograma dos valores finais (0–1) em <b>16 faixas</b> — a soma das barras é o total de pixels. Estatísticas calculadas sobre os valores antes da paleta (pós-transformação, contraste, brilho e inversão).</div>
+    </div>
+
+    <div class="card" id="cardComparacao">
+      <h2>🔀 Comparação de seeds</h2>
+      <div class="paramRow">
+        <label for="seedBNum">Seed B (comparação)</label>
+        <input id="seedBNum" type="number" step="1" value="43">
+        <input id="seedBRange" type="range" min="0" max="999" step="1" value="43" aria-label="Seed B (slider)">
+      </div>
+      <div class="comparacaoGrid" style="margin-top:12px">
+        <figure>
+          <canvas id="canvasComparacaoA" width="256" height="256" style="width:100%;height:auto;display:block;border:1px solid #1f4a4f;border-radius:10px;background:#000;image-rendering:pixelated" aria-label="Textura da seed A"></canvas>
+          <figcaption id="legendaSeedA">Seed A</figcaption>
+        </figure>
+        <figure>
+          <canvas id="canvasComparacao" width="256" height="256" aria-label="Textura da seed B"></canvas>
+          <figcaption id="legendaSeedB">Seed B</figcaption>
+        </figure>
+      </div>
+      <div class="legenda">Mesmos parâmetros e paleta, só a seed muda — ótimo para escolher a variação mais bonita do mesmo terreno/nuvem.</div>
+    </div>
+
+    <div class="card" id="cardExport">
+      <h2>⬇ Exportações</h2>
+      <div class="row" style="margin-top:0">
+        <button id="btnPng" class="destaque" type="button">🖼️ PNG da textura</button>
+        <button id="btnHeightmap" type="button">⛰️ Heightmap (tons de cinza) PNG</button>
+      </div>
+      <label for="snippet">Snippet JS do algoritmo atual (autossuficiente, com seed)</label>
+      <textarea id="snippet" rows="14" readonly spellcheck="false"></textarea>
+      <div class="row"><button id="btnCopiarSnippet" class="sec" type="button">📋 Copiar snippet</button></div>
+      <div class="legenda">O snippet é a função de ruído de <b>uma oitava</b> do algoritmo escolhido, pronta para colar no seu jogo — combine chamadas com frequências e amplitudes crescentes para montar o fBm (a fórmula está no comentário do snippet).</div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const fmt=(n,casas=3)=>Number(n).toLocaleString("pt-BR",{minimumFractionDigits:casas,maximumFractionDigits:casas});
+
+/* ---------- mascote Lia (mesmo mapa 16x16 dos outros Forges) ---------- */
+const LIA_COLORS={H:"#99293f",S:"#eaa886",E:"#2f6fd0",B:"#23232b",W:"#f5f5f5"};
+const LIA_MAP=["....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSESSSSESSH..","..HSSSSSSSSSSH..","...SSSSSSSSSS...","...SSSSSSSSSS...","....HHHHHHHH....","...HHHHHHHHHH...","..HHHHBBBBHHHH..","..HHHBBBBBBHHH..","..HHBBBBBBBBHH..","...BBBBBBBBBB...","...WW......WW..."];
+function drawLiaInto(c){const x=c.getContext("2d");x.clearRect(0,0,16,16);LIA_MAP.forEach((r,y)=>{for(let i=0;i<16;i++){const col=LIA_COLORS[r[i]];if(col){x.fillStyle=col;x.fillRect(i,y,1,1);}}});}
+drawLiaInto($("mascot"));
+
+/* ---------- núcleo de ruído (determinístico por seed) ---------- */
+const ALGORITHMS=["value","perlin","simplex","worley-f1","worley-f2f1","white"];
+const TRANSFORMS=["nenhum","marmore","ilha","caverna","madeira"];
+function hash2(ix,iy,seed){
+  let h=(seed|0)^Math.imul(ix|0,374761393)^Math.imul(iy|0,668265263);
+  h=Math.imul(h^(h>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967296;
+}
+const fade=t=>t*t*t*(t*(t*6-15)+10);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const wrapInt=(i,period)=>period>0?((i%period)+period)%period:i;
+
+function valueNoise(x,y,seed,period){
+  const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+  const u=fade(fx),v=fade(fy);
+  const x0=wrapInt(ix,period),x1=wrapInt(ix+1,period);
+  const y0=wrapInt(iy,period),y1=wrapInt(iy+1,period);
+  return lerp(
+    lerp(hash2(x0,y0,seed),hash2(x1,y0,seed),u),
+    lerp(hash2(x0,y1,seed),hash2(x1,y1,seed),u),v);
+}
+const GRADIENTS=[[1,0],[-1,0],[0,1],[0,-1],
+  [Math.SQRT1_2,Math.SQRT1_2],[-Math.SQRT1_2,Math.SQRT1_2],
+  [Math.SQRT1_2,-Math.SQRT1_2],[-Math.SQRT1_2,-Math.SQRT1_2]];
+function perlinNoise(x,y,seed,period){
+  const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+  const u=fade(fx),v=fade(fy);
+  const canto=(cx,cy,dx,dy)=>{
+    const g=GRADIENTS[Math.floor(hash2(wrapInt(cx,period),wrapInt(cy,period),seed)*8)%8];
+    return g[0]*dx+g[1]*dy;
+  };
+  const n=lerp(
+    lerp(canto(ix,iy,fx,fy),canto(ix+1,iy,fx-1,fy),u),
+    lerp(canto(ix,iy+1,fx,fy-1),canto(ix+1,iy+1,fx-1,fy-1),u),v);
+  return clamp(0.5+n*0.9,0,1);
+}
+const permCache=new Map();
+function permFor(seed){
+  if(permCache.has(seed))return permCache.get(seed);
+  let a=(seed|0)||1;
+  const rand=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
+  const p=[...Array(256).keys()];
+  for(let i=255;i>0;i--){const j=Math.floor(rand()*(i+1));[p[i],p[j]]=[p[j],p[i]];}
+  const perm=new Uint8Array(512);
+  for(let i=0;i<512;i++)perm[i]=p[i&255];
+  permCache.set(seed,perm);
+  return perm;
+}
+const GRAD3=[[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[1,0],[-1,0],[0,1],[0,-1],[0,1],[0,-1]];
+function simplexNoise(x,y,seed){
+  const perm=permFor(seed);
+  const F2=0.5*(Math.sqrt(3)-1),G2=(3-Math.sqrt(3))/6;
+  const s=(x+y)*F2,i=Math.floor(x+s),j=Math.floor(y+s);
+  const t=(i+j)*G2,x0=x-(i-t),y0=y-(j-t);
+  const i1=x0>y0?1:0,j1=x0>y0?0:1;
+  const x1=x0-i1+G2,y1=y0-j1+G2,x2=x0-1+2*G2,y2=y0-1+2*G2;
+  const ii=i&255,jj=j&255;
+  let n=0;
+  const contrib=(cx,cy,gi)=>{
+    let tt=0.5-cx*cx-cy*cy;
+    if(tt<0)return 0;
+    tt*=tt;const g=GRAD3[gi%12];return tt*tt*(g[0]*cx+g[1]*cy);
+  };
+  n+=contrib(x0,y0,perm[ii+perm[jj]]);
+  n+=contrib(x1,y1,perm[ii+i1+perm[jj+j1]]);
+  n+=contrib(x2,y2,perm[ii+1+perm[jj+1]]);
+  return clamp(0.5+35*n,0,1);
+}
+function worleyDistances(x,y,seed,period){
+  const ix=Math.floor(x),iy=Math.floor(y);
+  let f1=Infinity,f2=Infinity;
+  for(let cy=iy-1;cy<=iy+1;cy++)for(let cx=ix-1;cx<=ix+1;cx++){
+    const hx=wrapInt(cx,period),hy=wrapInt(cy,period);
+    const px=cx+hash2(hx,hy,seed);
+    const py=cy+hash2(hx,hy,(seed^0x9e3779b9)|0);
+    const dx=px-x,dy=py-y,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<f1){f2=f1;f1=d;}else if(d<f2){f2=d;}
+  }
+  return [f1,f2];
+}
+function baseNoise(algorithm,x,y,seed,period){
+  switch(algorithm){
+    case "value":return valueNoise(x,y,seed,period);
+    case "perlin":return perlinNoise(x,y,seed,period);
+    case "simplex":return simplexNoise(x,y,seed);
+    case "worley-f1":{const [f1]=worleyDistances(x,y,seed,period);return clamp(1-f1,0,1);}
+    case "worley-f2f1":{const [f1,f2]=worleyDistances(x,y,seed,period);return clamp((f2-f1)*1.8,0,1);}
+    default:return 0.5;
+  }
+}
+/* fBm: soma de oitavas normalizada. Tileable: frequência de cada oitava
+   arredondada p/ inteiro = período da grade (value/perlin/worley);
+   simplex usa crossfade toroidal de 4 cópias. */
+function fbmRaw(u,v,p,seed){
+  let amp=1,freq=p.scale,soma=0,norma=0;
+  for(let o=0;o<p.octaves;o++){
+    const periodo=p.tileable?Math.max(1,Math.round(freq)):0;
+    const f=p.tileable?periodo:freq;
+    soma+=amp*baseNoise(p.algorithm,u*f,v*f,(seed+o*1013)|0,periodo);
+    norma+=amp;amp*=p.gain;freq*=p.lacunarity;
+  }
+  return soma/norma;
+}
+function fbm(u,v,p,seed){
+  if(p.tileable&&p.algorithm==="simplex"){
+    const uu=u-Math.floor(u),vv=v-Math.floor(v);
+    return (1-uu)*(1-vv)*fbmRaw(uu,vv,p,seed)
+      +uu*(1-vv)*fbmRaw(uu-1,vv,p,seed)
+      +(1-uu)*vv*fbmRaw(uu,vv-1,p,seed)
+      +uu*vv*fbmRaw(uu-1,vv-1,p,seed);
+  }
+  return fbmRaw(u,v,p,seed);
+}
+function warpField(u,v,p,seed){
+  const periodo=p.tileable?Math.max(1,Math.round(p.scale)):0;
+  const f=p.tileable?periodo:p.scale;
+  return [
+    valueNoise(u*f+5,v*f+1,(seed+101)|0,periodo),
+    valueNoise(u*f+3,v*f+7,(seed+202)|0,periodo)
+  ];
+}
+function aplicarTransformacao(valor,u,v,p){
+  switch(p.transform){
+    case "marmore":
+      return 0.5+0.5*Math.sin(2*Math.PI*(3*u+2.5*(valor-0.5)));
+    case "ilha":{
+      const dx=u-0.5,dy=v-0.5;
+      const d2=(dx*dx+dy*dy)/0.5; /* 0 no centro, 1 nos cantos */
+      return clamp(valor-0.9*d2,0,1);
+    }
+    case "caverna":
+      return valor<p.threshold?0:1;
+    case "madeira":{
+      const dx=u-0.5,dy=v-0.5;
+      const r=Math.sqrt(dx*dx+dy*dy);
+      return 0.5+0.5*Math.sin(2*Math.PI*(r*10+(valor-0.5)*2));
+    }
+    default:return valor;
+  }
+}
+/* valor final 0–1 de um pixel (px,py podem ser = size p/ testar a costura) */
+function sampleValue(px,py,p,seed){
+  const size=p.size,u=px/size,v=py/size;
+  let bruto;
+  if(p.algorithm==="white"){
+    let ix=Math.floor(px),iy=Math.floor(py);
+    if(p.warp>0){
+      const [qx,qy]=warpField(u,v,p,seed);
+      ix=Math.floor(px+p.warp*size*0.05*(2*qx-1));
+      iy=Math.floor(py+p.warp*size*0.05*(2*qy-1));
+    }
+    if(p.tileable){ix=wrapInt(ix,size);iy=wrapInt(iy,size);}
+    bruto=hash2(ix,iy,seed);
+  }else{
+    let uu=u,vv=v;
+    if(p.warp>0){
+      const [qx,qy]=warpField(u,v,p,seed);
+      uu=u+p.warp*0.10*(2*qx-1);
+      vv=v+p.warp*0.10*(2*qy-1);
+    }
+    bruto=fbm(uu,vv,p,seed);
+  }
+  let valor=aplicarTransformacao(bruto,u,v,p);
+  valor=clamp((valor-0.5)*p.contrast+0.5+p.offset,0,1);
+  if(p.invert)valor=1-valor;
+  return valor;
+}
+
+/* ---------- paletas ---------- */
+const PALETTE_PRESETS={
+  "cinza":{name:"cinza",stops:[{pos:0,color:"#000000"},{pos:1,color:"#ffffff"}]},
+  "terreno":{name:"terreno",stops:[
+    {pos:0,color:"#14365e"},{pos:0.32,color:"#2e6da4"},{pos:0.38,color:"#e8d8a0"},
+    {pos:0.45,color:"#5da85f"},{pos:0.65,color:"#3e7d44"},{pos:0.8,color:"#8a7a5c"},
+    {pos:1,color:"#ffffff"}]},
+  "lava":{name:"lava",stops:[
+    {pos:0,color:"#0a0a12"},{pos:0.3,color:"#5c0e0e"},{pos:0.55,color:"#c1270b"},
+    {pos:0.75,color:"#f97316"},{pos:0.9,color:"#fbbf24"},{pos:1,color:"#fff7cc"}]},
+  "gelo":{name:"gelo",stops:[
+    {pos:0,color:"#0b2a4a"},{pos:0.4,color:"#2e7fb8"},{pos:0.65,color:"#9fd8ef"},
+    {pos:0.85,color:"#e8f7ff"},{pos:1,color:"#ffffff"}]},
+  "nuvens":{name:"nuvens",stops:[
+    {pos:0,color:"#5b9bd5"},{pos:0.5,color:"#a8cdea"},{pos:0.7,color:"#ffffff"},
+    {pos:1,color:"#f8fafc"}]},
+  "mapa-antigo":{name:"mapa antigo",stops:[
+    {pos:0,color:"#b89b6a"},{pos:0.35,color:"#d9c39a"},{pos:0.55,color:"#c9b183"},
+    {pos:0.75,color:"#8a6d3b"},{pos:1,color:"#5c4321"}]}
+};
+function hexParaRgb(hex){
+  return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+}
+function paletteColorDe(palette,t){
+  const stops=[...palette.stops].sort((a,b)=>a.pos-b.pos);
+  const tt=clamp(t,0,1);
+  if(tt<=stops[0].pos)return hexParaRgb(stops[0].color);
+  const ultimo=stops[stops.length-1];
+  if(tt>=ultimo.pos)return hexParaRgb(ultimo.color);
+  for(let i=0;i<stops.length-1;i++){
+    const a=stops[i],b=stops[i+1];
+    if(tt>=a.pos&&tt<=b.pos){
+      if(tt===a.pos)return hexParaRgb(a.color);
+      if(tt===b.pos)return hexParaRgb(b.color);
+      const f=(tt-a.pos)/(b.pos-a.pos);
+      const ca=hexParaRgb(a.color),cb=hexParaRgb(b.color);
+      return [0,1,2].map(k=>Math.round(lerp(ca[k],cb[k],f)));
+    }
+  }
+  return hexParaRgb(ultimo.color);
+}
+
+/* ---------- presets de uso ---------- */
+const PARAM_RANGES={
+  seed:{min:-999999,max:999999,int:true},
+  seedB:{min:-999999,max:999999,int:true},
+  scale:{min:1,max:32},octaves:{min:1,max:10,int:true},
+  lacunarity:{min:1.2,max:3},gain:{min:0.1,max:0.9},
+  contrast:{min:0.2,max:3},offset:{min:-0.5,max:0.5},
+  warp:{min:0,max:3},threshold:{min:0.05,max:0.95}
+};
+function paramsBase(){
+  return {algorithm:"perlin",seed:42,seedB:43,scale:4,octaves:6,lacunarity:2,gain:0.5,
+    contrast:1.15,offset:0,invert:false,size:256,warp:0,tileable:true,
+    threshold:0.52,transform:"nenhum"};
+}
+const USE_PRESETS={
+  terreno:{nome:"Terreno (heightmap)",params:{algorithm:"perlin",seed:42,seedB:43,scale:4,
+    octaves:6,lacunarity:2,gain:0.5,contrast:1.15,offset:0,invert:false,size:256,warp:0,
+    tileable:true,threshold:0.52,transform:"nenhum"},palette:"terreno"},
+  nuvens:{nome:"Nuvens",params:{algorithm:"perlin",scale:3,octaves:5,lacunarity:2,gain:0.55,
+    contrast:1.1,offset:0.05,invert:false,warp:0.4,tileable:true,transform:"nenhum"},
+    palette:"nuvens"},
+  marmore:{nome:"Mármore",params:{algorithm:"perlin",scale:3,octaves:5,lacunarity:2,gain:0.5,
+    contrast:1,offset:0,invert:false,warp:0,tileable:false,transform:"marmore"},
+    palette:{name:"mármore",stops:[{pos:0,color:"#3a3f4a"},{pos:0.45,color:"#9aa3b2"},
+      {pos:0.7,color:"#e8ecf2"},{pos:1,color:"#ffffff"}]}},
+  ilha:{nome:"Ilha",params:{algorithm:"perlin",scale:4,octaves:6,lacunarity:2,gain:0.5,
+    contrast:1.1,offset:0.08,invert:false,warp:0,tileable:false,transform:"ilha"},
+    palette:"terreno"},
+  caverna:{nome:"Caverna",params:{algorithm:"value",scale:5,octaves:4,lacunarity:2,gain:0.5,
+    contrast:1,offset:0,invert:false,warp:0,tileable:true,threshold:0.52,transform:"caverna"},
+    palette:{name:"caverna",stops:[{pos:0,color:"#241d16"},{pos:1,color:"#d6c7a8"}]}},
+  madeira:{nome:"Madeira",params:{algorithm:"perlin",scale:3,octaves:4,lacunarity:2,gain:0.5,
+    contrast:1,offset:0,invert:false,warp:0,tileable:false,transform:"madeira"},
+    palette:{name:"madeira",stops:[{pos:0,color:"#5c3a21"},{pos:0.5,color:"#9a6a3f"},
+      {pos:1,color:"#d9b078"}]}}
+};
+
+/* ---------- estado ---------- */
+const LS_AUTOSAVE="noiseforge.autosave.v1";
+const LS_LIBRARY="noiseforge.library.v1";
+let state={name:"Terreno seed 42",params:paramsBase(),palette:clone(PALETTE_PRESETS.terreno)};
+let biblioteca=[];
+let valores=null,valoresB=null,histogramaContagens=new Array(16).fill(0);
+
+function msg(t){$("msg").textContent=t;}
+function salvarAutosave(){
+  try{localStorage.setItem(LS_AUTOSAVE,JSON.stringify(state));}catch(e){}
+}
+function salvarBiblioteca(){
+  try{localStorage.setItem(LS_LIBRARY,JSON.stringify(biblioteca));}catch(e){}
+}
+function validarParams(p){
+  if(!p||typeof p!=="object")return "Falta o objeto \"params\".";
+  if(!ALGORITHMS.includes(p.algorithm))
+    return "Algoritmo inválido: \""+p.algorithm+"\" (use "+ALGORITHMS.join(", ")+").";
+  if(!TRANSFORMS.includes(p.transform))
+    return "Transformação inválida: \""+p.transform+"\".";
+  if(![128,256,512].includes(p.size))
+    return "Tamanho inválido: "+p.size+" (use 128, 256 ou 512).";
+  for(const [chave,faixa] of Object.entries(PARAM_RANGES)){
+    const v=p[chave];
+    if(typeof v!=="number"||!Number.isFinite(v))
+      return "Parâmetro \""+chave+"\" ausente ou não numérico.";
+    if(faixa.int&&!Number.isInteger(v))
+      return "Parâmetro \""+chave+"\" precisa ser inteiro (veio "+v+").";
+    if(v<faixa.min||v>faixa.max)
+      return "Parâmetro \""+chave+"\" fora da faixa "+faixa.min+"–"+faixa.max+" (veio "+v+").";
+  }
+  for(const chave of ["invert","tileable"])
+    if(typeof p[chave]!=="boolean")
+      return "Parâmetro \""+chave+"\" precisa ser true/false.";
+  return null;
+}
+function validarPaleta(palette){
+  if(!palette||typeof palette!=="object"||!Array.isArray(palette.stops))
+    return "Falta \"palette.stops\".";
+  if(palette.stops.length<2)
+    return "A paleta precisa de pelo menos 2 paradas (veio "+palette.stops.length+").";
+  for(const s of palette.stops){
+    if(!s||typeof s.pos!=="number"||!Number.isFinite(s.pos)||s.pos<0||s.pos>1)
+      return "Parada de paleta com posição fora de 0–1 (veio "+(s&&s.pos)+").";
+    if(!/^#[0-9a-fA-F]{6}$/.test(String(s.color||"")))
+      return "Parada de paleta com cor inválida: \""+(s&&s.color)+"\".";
+  }
+  return null;
+}
+function normalizarEstado(dados){
+  const p={...paramsBase(),...clone(dados.params)};
+  const palette={name:String(dados.palette.name||"personalizada"),
+    stops:dados.palette.stops.map(s=>({pos:s.pos,color:String(s.color).toLowerCase()}))
+      .sort((a,b)=>a.pos-b.pos)};
+  return {name:String(dados.name),params:p,palette};
+}
+function carregarSalvo(){
+  try{
+    const bib=JSON.parse(localStorage.getItem(LS_LIBRARY)||"[]");
+    if(Array.isArray(bib))biblioteca=bib.filter(b=>b&&b.app==="noiseforge");
+  }catch(e){biblioteca=[];}
+  try{
+    const raw=localStorage.getItem(LS_AUTOSAVE);
+    if(!raw)return false;
+    const d=JSON.parse(raw);
+    if(!d||!d.name||validarParams(d.params)||validarPaleta(d.palette))return false;
+    state=normalizarEstado(d);
+    return true;
+  }catch(e){return false;}
+}
+/* ---------- renderização ---------- */
+function computarValores(p,seed){
+  const size=p.size,vals=new Float32Array(size*size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)
+    vals[y*size+x]=sampleValue(x,y,p,seed);
+  return vals;
+}
+function estatisticasDe(vals){
+  let soma=0,min=Infinity,max=-Infinity;
+  for(const v of vals){soma+=v;if(v<min)min=v;if(v>max)max=v;}
+  const mean=soma/vals.length;
+  let variancia=0;
+  for(const v of vals)variancia+=(v-mean)*(v-mean);
+  return {mean,std:Math.sqrt(variancia/vals.length),min,max};
+}
+function pintarCanvas(canvas,vals,palette){
+  const size=Math.round(Math.sqrt(vals.length));
+  if(canvas.width!==size){canvas.width=size;canvas.height=size;}
+  const ctx=canvas.getContext("2d");
+  const img=ctx.createImageData(size,size);
+  const lut=[];
+  for(let i=0;i<1024;i++)lut.push(paletteColorDe(palette,i/1023));
+  for(let i=0;i<vals.length;i++){
+    const c=lut[clamp(Math.round(vals[i]*1023),0,1023)];
+    img.data[i*4]=c[0];img.data[i*4+1]=c[1];img.data[i*4+2]=c[2];img.data[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+function desenharHistograma(){
+  const canvas=$("histograma"),ctx=canvas.getContext("2d");
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#0a1e21";ctx.fillRect(0,0,W,H);
+  const max=Math.max(1,...histogramaContagens);
+  const largura=W/16;
+  histogramaContagens.forEach((n,i)=>{
+    const altura=(n/max)*(H-34);
+    ctx.fillStyle=i%2?"#f59e0b":"#14b8a6";
+    ctx.fillRect(i*largura+3,H-22-altura,largura-6,altura);
+  });
+  ctx.fillStyle="#cfe8e4";ctx.font="13px system-ui";ctx.textAlign="center";
+  ctx.fillText("0",largura/2,H-6);
+  ctx.fillText("0,5",W/2,H-6);
+  ctx.fillText("1",W-largura/2,H-6);
+}
+function renderizar(){
+  const p=state.params;
+  valores=computarValores(p,p.seed);
+  valoresB=computarValores(p,p.seedB);
+  pintarCanvas($("canvasPrincipal"),valores,state.palette);
+  pintarCanvas($("canvasComparacaoA"),valores,state.palette);
+  pintarCanvas($("canvasComparacao"),valoresB,state.palette);
+  histogramaContagens=new Array(16).fill(0);
+  for(const v of valores)histogramaContagens[clamp(Math.floor(v*16),0,15)]++;
+  desenharHistograma();
+  const st=estatisticasDe(valores),stB=estatisticasDe(valoresB);
+  $("stMedia").textContent=fmt(st.mean);
+  $("stDesvio").textContent=fmt(st.std);
+  $("stMin").textContent=fmt(st.min);
+  $("stMax").textContent=fmt(st.max);
+  $("stCores").textContent=countColors().toLocaleString("pt-BR");
+  $("legendaSeedA").innerHTML="<b>Seed A: "+p.seed+"</b> · média "+fmt(st.mean)+
+    " · desvio "+fmt(st.std)+" · min "+fmt(st.min)+" · max "+fmt(st.max);
+  $("legendaSeedB").innerHTML="<b>Seed B: "+p.seedB+"</b> · média "+fmt(stB.mean)+
+    " · desvio "+fmt(stB.std)+" · min "+fmt(stB.min)+" · max "+fmt(stB.max);
+  $("snippet").value=gerarSnippet();
+  salvarAutosave();
+}
+let renderAgendado=false;
+function agendarRender(){
+  if(renderAgendado)return;
+  renderAgendado=true;
+  requestAnimationFrame(()=>{renderAgendado=false;renderizar();});
+}
+
+/* ---------- controles de parâmetros ---------- */
+const PARAM_DEFS=[
+  {key:"seed",label:"Seed",min:0,max:999,step:1},
+  {key:"scale",label:"Escala / frequência (ciclos no canvas)",min:1,max:32,step:0.5},
+  {key:"octaves",label:"Oitavas fBm",min:1,max:10,step:1},
+  {key:"lacunarity",label:"Lacunaridade",min:1.2,max:3,step:0.05},
+  {key:"gain",label:"Ganho / persistência",min:0.1,max:0.9,step:0.05},
+  {key:"contrast",label:"Contraste",min:0.2,max:3,step:0.05},
+  {key:"offset",label:"Offset / brilho",min:-0.5,max:0.5,step:0.01},
+  {key:"warp",label:"Domain warping (0 = desligado)",min:0,max:3,step:0.1},
+  {key:"threshold",label:"Limiar (caverna)",min:0.05,max:0.95,step:0.01}
+];
+function construirControles(){
+  const caixa=$("params");caixa.innerHTML="";
+  for(const def of PARAM_DEFS){
+    const div=document.createElement("div");div.className="paramRow";
+    div.innerHTML='<label for="num-'+def.key+'">'+def.label+'</label>'+
+      '<input id="num-'+def.key+'" type="number" min="'+PARAM_RANGES[def.key].min+
+      '" max="'+PARAM_RANGES[def.key].max+'" step="'+def.step+'">'+
+      '<input id="range-'+def.key+'" type="range" min="'+def.min+'" max="'+def.max+
+      '" step="'+def.step+'" aria-label="'+def.label+' (slider)">';
+    caixa.appendChild(div);
+    const aplicar=v=>{
+      if(!Number.isFinite(v))return;
+      const faixa=PARAM_RANGES[def.key];
+      state.params[def.key]=faixa.int?Math.round(clamp(v,faixa.min,faixa.max))
+        :clamp(v,faixa.min,faixa.max);
+      sincronizarControles();
+      agendarRender();
+    };
+    div.querySelector("#range-"+def.key).addEventListener("input",e=>aplicar(Number(e.target.value)));
+    div.querySelector("#num-"+def.key).addEventListener("change",e=>aplicar(Number(e.target.value)));
+  }
+}
+function sincronizarControles(){
+  const p=state.params;
+  if(document.activeElement!==$("nomeConjunto"))$("nomeConjunto").value=state.name;
+  $("algoritmo").value=p.algorithm;
+  $("transformacao").value=p.transform;
+  $("tamanho").value=String(p.size);
+  $("tileable").checked=p.tileable;
+  $("inverter").checked=p.invert;
+  for(const def of PARAM_DEFS){
+    const num=$("num-"+def.key),range=$("range-"+def.key);
+    if(num&&document.activeElement!==num)num.value=p[def.key];
+    if(range)range.value=clamp(p[def.key],def.min,def.max);
+  }
+  if(document.activeElement!==$("seedBNum"))$("seedBNum").value=p.seedB;
+  $("seedBRange").value=clamp(p.seedB,0,999);
+  $("nomePaleta").textContent=state.palette.name;
+  const stops=[...state.palette.stops].sort((a,b)=>a.pos-b.pos);
+  $("gradientePaleta").style.background="linear-gradient(90deg,"+
+    stops.map(s=>s.color+" "+(s.pos*100)+"%").join(",")+")";
+}
+function renderParadas(){
+  const caixa=$("paradas");caixa.innerHTML="";
+  state.palette.stops.forEach((stop,i)=>{
+    const div=document.createElement("div");div.className="stopRow";
+    div.innerHTML='<div><label>Posição (0–1)<input class="stopPos" type="number" min="0" max="1" step="0.01" value="'+stop.pos+'"></label></div>'+
+      '<div><label>Cor<input class="stopCor" type="color" value="'+stop.color+'"></label></div>'+
+      '<button type="button" class="mini excluir">×</button>';
+    div.querySelector(".stopPos").addEventListener("change",e=>{
+      const v=Number(e.target.value);
+      if(Number.isFinite(v))stop.pos=clamp(v,0,1);
+      state.palette.name="personalizada";
+      sincronizarControles();renderParadas();agendarRender();
+    });
+    div.querySelector(".stopCor").addEventListener("input",e=>{
+      stop.color=e.target.value;
+      state.palette.name="personalizada";
+      sincronizarControles();agendarRender();
+    });
+    div.querySelector("button").onclick=()=>{
+      if(state.palette.stops.length<=2){msg("⛔ A paleta precisa de pelo menos 2 paradas.");return;}
+      state.palette.stops.splice(i,1);
+      state.palette.name="personalizada";
+      sincronizarControles();renderParadas();agendarRender();
+    };
+    caixa.appendChild(div);
+  });
+}
+function renderBiblioteca(){
+  const lista=$("listaBiblioteca");lista.innerHTML="";
+  biblioteca.forEach((item,i)=>{
+    const li=document.createElement("li");
+    const txt=document.createElement("span");txt.className="txt";
+    txt.textContent=item.name+" ("+item.params.algorithm+", seed "+item.params.seed+")";
+    const botoes=document.createElement("span");botoes.className="botoes";
+    const abrir=document.createElement("button");abrir.className="mini";abrir.textContent="Abrir";
+    abrir.onclick=()=>{
+      const r=importJSON(JSON.stringify(item));
+      msg(r.ok?"Conjunto aberto da biblioteca: "+item.name:"⛔ "+r.error);
+    };
+    const excluir=document.createElement("button");excluir.className="mini excluir";excluir.textContent="× Excluir";
+    excluir.onclick=()=>{biblioteca.splice(i,1);salvarBiblioteca();renderBiblioteca();
+      msg("Removido da biblioteca: "+item.name);};
+    botoes.appendChild(abrir);botoes.appendChild(excluir);
+    li.appendChild(txt);li.appendChild(botoes);lista.appendChild(li);
+  });
+  $("bibVazia").hidden=biblioteca.length>0;
+}
+function atualizarTudo(){
+  sincronizarControles();renderParadas();renderBiblioteca();renderizar();
+}
+
+/* ---------- presets ---------- */
+function applyPreset(nome){
+  const preset=USE_PRESETS[nome];
+  if(!preset)return {ok:false,error:"Preset desconhecido: "+nome};
+  state.params={...state.params,...clone(preset.params)};
+  state.palette=typeof preset.palette==="string"
+    ?clone(PALETTE_PRESETS[preset.palette]):clone(preset.palette);
+  state.name=preset.nome+(nome==="terreno"?" seed 42":"");
+  atualizarTudo();
+  return {ok:true,preset:nome};
+}
+function applyPalettePreset(nome){
+  const palette=PALETTE_PRESETS[nome];
+  if(!palette)return {ok:false,error:"Paleta desconhecida: "+nome};
+  state.palette=clone(palette);
+  sincronizarControles();renderParadas();renderizar();
+  return {ok:true,palette:nome};
+}
+
+/* ---------- export / import ---------- */
+function exportJSON(){
+  return {app:"noiseforge",version:1,name:state.name,
+    params:clone(state.params),
+    palette:{name:state.palette.name,
+      stops:clone(state.palette.stops).sort((a,b)=>a.pos-b.pos)}};
+}
+function importJSON(texto){
+  let d;
+  try{d=JSON.parse(texto);}catch(e){return {ok:false,error:"Isso não é JSON válido."};}
+  if(!d||typeof d!=="object"||Array.isArray(d))
+    return {ok:false,error:"O arquivo precisa ser um objeto JSON."};
+  if(d.app!=="noiseforge")
+    return {ok:false,error:"Arquivo de outro app (esperado app: \"noiseforge\")."};
+  if(d.version!=null&&d.version!==1)
+    return {ok:false,error:"Versão não suportada: "+d.version+" (esperado 1)."};
+  if(!d.name||!String(d.name).trim())
+    return {ok:false,error:"Falta o campo obrigatório \"name\"."};
+  const erroParams=validarParams(d.params);
+  if(erroParams)return {ok:false,error:erroParams};
+  const erroPaleta=validarPaleta(d.palette);
+  if(erroPaleta)return {ok:false,error:erroPaleta};
+  state=normalizarEstado(d);
+  atualizarTudo();
+  return {ok:true,name:state.name};
+}
+function baixar(href,nome){
+  const a=document.createElement("a");a.href=href;a.download=nome;a.click();
+}
+function heightmapCanvas(){
+  const size=state.params.size;
+  const canvas=document.createElement("canvas");
+  canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext("2d");
+  const img=ctx.createImageData(size,size);
+  for(let i=0;i<valores.length;i++){
+    const g=clamp(Math.round(valores[i]*255),0,255);
+    img.data[i*4]=g;img.data[i*4+1]=g;img.data[i*4+2]=g;img.data[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return canvas;
+}
+function pngDataURL(heightmap){
+  return heightmap?heightmapCanvas().toDataURL("image/png")
+    :$("canvasPrincipal").toDataURL("image/png");
+}
+
+/* ---------- snippet JS do algoritmo ---------- */
+const SNIPPET_HASH=[
+"function hash2(ix, iy, seed) {",
+"  let h = (seed | 0) ^ Math.imul(ix | 0, 374761393) ^ Math.imul(iy | 0, 668265263);",
+"  h = Math.imul(h ^ (h >>> 13), 1274126177);",
+"  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;",
+"}"
+].join("\n");
+const SNIPPETS={
+  value:{fn:"valueNoise2D",code:SNIPPET_HASH+"\n"+[
+"function valueNoise2D(x, y, seed) {",
+"  const ix = Math.floor(x), iy = Math.floor(y);",
+"  const fx = x - ix, fy = y - iy;",
+"  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);",
+"  const lerp = (a, b, t) => a + (b - a) * t;",
+"  const u = fade(fx), v = fade(fy);",
+"  return lerp(",
+"    lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), u),",
+"    lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), u), v);",
+"}"].join("\n")},
+  perlin:{fn:"perlinNoise2D",code:SNIPPET_HASH+"\n"+[
+"function perlinNoise2D(x, y, seed) {",
+"  const G = [[1,0],[-1,0],[0,1],[0,-1],",
+"    [Math.SQRT1_2,Math.SQRT1_2],[-Math.SQRT1_2,Math.SQRT1_2],",
+"    [Math.SQRT1_2,-Math.SQRT1_2],[-Math.SQRT1_2,-Math.SQRT1_2]];",
+"  const ix = Math.floor(x), iy = Math.floor(y);",
+"  const fx = x - ix, fy = y - iy;",
+"  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);",
+"  const lerp = (a, b, t) => a + (b - a) * t;",
+"  const canto = (cx, cy, dx, dy) => {",
+"    const g = G[Math.floor(hash2(cx, cy, seed) * 8) % 8];",
+"    return g[0] * dx + g[1] * dy;",
+"  };",
+"  const n = lerp(",
+"    lerp(canto(ix, iy, fx, fy), canto(ix + 1, iy, fx - 1, fy), fade(fx)),",
+"    lerp(canto(ix, iy + 1, fx, fy - 1), canto(ix + 1, iy + 1, fx - 1, fy - 1), fade(fx)),",
+"    fade(fy));",
+"  return Math.max(0, Math.min(1, 0.5 + n * 0.9));",
+"}"].join("\n")},
+  simplex:{fn:"simplexNoise2D",code:[
+"function simplexNoise2D(x, y, seed) {",
+"  // permutação embaralhada pela seed (cacheada na função)",
+"  if (!simplexNoise2D._perm || simplexNoise2D._seed !== seed) {",
+"    let a = (seed | 0) || 1;",
+"    const rand = () => { a = (a + 0x6D2B79F5) | 0;",
+"      let t = Math.imul(a ^ (a >>> 15), 1 | a);",
+"      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;",
+"      return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };",
+"    const p = Array.from({length: 256}, (_, i) => i);",
+"    for (let i = 255; i > 0; i--) {",
+"      const j = Math.floor(rand() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }",
+"    simplexNoise2D._perm = Array.from({length: 512}, (_, i) => p[i & 255]);",
+"    simplexNoise2D._seed = seed;",
+"  }",
+"  const perm = simplexNoise2D._perm;",
+"  const G = [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[1,0],[-1,0],",
+"             [0,1],[0,-1],[0,1],[0,-1]];",
+"  const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;",
+"  const s = (x + y) * F2, i = Math.floor(x + s), j = Math.floor(y + s);",
+"  const t = (i + j) * G2, x0 = x - (i - t), y0 = y - (j - t);",
+"  const i1 = x0 > y0 ? 1 : 0, j1 = x0 > y0 ? 0 : 1;",
+"  const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2;",
+"  const x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;",
+"  const ii = i & 255, jj = j & 255;",
+"  const contrib = (cx, cy, gi) => {",
+"    let tt = 0.5 - cx * cx - cy * cy;",
+"    if (tt < 0) return 0;",
+"    tt *= tt; const g = G[gi % 12];",
+"    return tt * tt * (g[0] * cx + g[1] * cy);",
+"  };",
+"  const n = contrib(x0, y0, perm[ii + perm[jj]])",
+"    + contrib(x1, y1, perm[ii + i1 + perm[jj + j1]])",
+"    + contrib(x2, y2, perm[ii + 1 + perm[jj + 1]]);",
+"  return Math.max(0, Math.min(1, 0.5 + 35 * n));",
+"}"].join("\n")},
+  "worley-f1":{fn:"worleyF1Noise2D",code:SNIPPET_HASH+"\n"+[
+"function worleyDistances(x, y, seed) {",
+"  const ix = Math.floor(x), iy = Math.floor(y);",
+"  let f1 = Infinity, f2 = Infinity;",
+"  for (let cy = iy - 1; cy <= iy + 1; cy++)",
+"    for (let cx = ix - 1; cx <= ix + 1; cx++) {",
+"      const px = cx + hash2(cx, cy, seed);",
+"      const py = cy + hash2(cx, cy, (seed ^ 0x9e3779b9) | 0);",
+"      const dx = px - x, dy = py - y;",
+"      const d = Math.sqrt(dx * dx + dy * dy);",
+"      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }",
+"    }",
+"  return [f1, f2];",
+"}",
+"function worleyF1Noise2D(x, y, seed) {",
+"  const f1 = worleyDistances(x, y, seed)[0];",
+"  return Math.max(0, Math.min(1, 1 - f1));",
+"}"].join("\n")},
+  "worley-f2f1":{fn:"worleyF2F1Noise2D",code:SNIPPET_HASH+"\n"+[
+"function worleyDistances(x, y, seed) {",
+"  const ix = Math.floor(x), iy = Math.floor(y);",
+"  let f1 = Infinity, f2 = Infinity;",
+"  for (let cy = iy - 1; cy <= iy + 1; cy++)",
+"    for (let cx = ix - 1; cx <= ix + 1; cx++) {",
+"      const px = cx + hash2(cx, cy, seed);",
+"      const py = cy + hash2(cx, cy, (seed ^ 0x9e3779b9) | 0);",
+"      const dx = px - x, dy = py - y;",
+"      const d = Math.sqrt(dx * dx + dy * dy);",
+"      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }",
+"    }",
+"  return [f1, f2];",
+"}",
+"function worleyF2F1Noise2D(x, y, seed) {",
+"  const d = worleyDistances(x, y, seed);",
+"  return Math.max(0, Math.min(1, (d[1] - d[0]) * 1.8));",
+"}"].join("\n")},
+  white:{fn:"whiteNoise2D",code:SNIPPET_HASH+"\n"+[
+"function whiteNoise2D(x, y, seed) {",
+"  return hash2(Math.floor(x), Math.floor(y), seed);",
+"}"].join("\n")}
+};
+function gerarSnippet(){
+  const p=state.params,s=SNIPPETS[p.algorithm];
+  return "// NoiseForge — "+s.fn+" (uma oitava, retorna 0–1, determinístico por seed)\n"+
+    "// Uso: "+s.fn+"(x * escala, y * escala, seed) com x,y em 0–1.\n"+
+    "// fBm: some oitavas com frequência × lacunaridade e amplitude × ganho,\n"+
+    "// dividindo pela soma das amplitudes. Parâmetros atuais: escala "+p.scale+
+    ", oitavas "+p.octaves+", lacunaridade "+p.lacunarity+", ganho "+p.gain+
+    ", seed "+p.seed+".\n"+s.code+"\n";
+}
+
+/* ---------- medições p/ API ---------- */
+function pixelHash(){
+  const canvas=$("canvasPrincipal");
+  const d=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+  let h=0x811c9dc5;
+  for(let i=0;i<d.length;i++){h^=d[i];h=Math.imul(h,0x01000193)>>>0;}
+  return h.toString(16).padStart(8,"0");
+}
+function countColors(){
+  const canvas=$("canvasPrincipal");
+  const d=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+  const cores=new Set();
+  for(let i=0;i<d.length;i+=4)cores.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);
+  return cores.size;
+}
+function edgeMeans(){
+  const size=state.params.size;
+  let somaBorda=0,nBorda=0,somaCentro=0,nCentro=0;
+  const q=Math.floor(size/4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const v=valores[y*size+x];
+    if(x===0||y===0||x===size-1||y===size-1){somaBorda+=v;nBorda++;}
+    if(x>=q&&x<size-q&&y>=q&&y<size-q){somaCentro+=v;nCentro++;}
+  }
+  return {border:somaBorda/nBorda,center:somaCentro/nCentro};
+}
+function setParams(parcial){
+  if(!parcial||typeof parcial!=="object")return {ok:false,error:"Passe um objeto de parâmetros."};
+  const p=state.params;
+  for(const [chave,valor] of Object.entries(parcial)){
+    if(chave==="algorithm"&&ALGORITHMS.includes(valor))p.algorithm=valor;
+    else if(chave==="transform"&&TRANSFORMS.includes(valor))p.transform=valor;
+    else if(chave==="size"&&[128,256,512].includes(valor))p.size=valor;
+    else if((chave==="invert"||chave==="tileable")&&typeof valor==="boolean")p[chave]=valor;
+    else if(PARAM_RANGES[chave]&&typeof valor==="number"&&Number.isFinite(valor)){
+      const faixa=PARAM_RANGES[chave];
+      p[chave]=faixa.int?Math.round(clamp(valor,faixa.min,faixa.max))
+        :clamp(valor,faixa.min,faixa.max);
+    }
+  }
+  sincronizarControles();
+  renderizar();
+  return {ok:true,params:clone(p)};
+}
+
+/* ---------- eventos da UI ---------- */
+document.querySelectorAll(".presetBtn").forEach(b=>{
+  b.onclick=()=>{const r=applyPreset(b.dataset.preset);
+    msg(r.ok?"Preset aplicado: "+USE_PRESETS[b.dataset.preset].nome:"⛔ "+r.error);};
+});
+document.querySelectorAll(".paletaBtn").forEach(b=>{
+  b.onclick=()=>{const r=applyPalettePreset(b.dataset.paleta);
+    msg(r.ok?"Paleta aplicada: "+state.palette.name:"⛔ "+r.error);};
+});
+$("btnExemplo").onclick=()=>{applyPreset("terreno");
+  msg("Exemplo carregado: terreno, seed 42 (genérico).");};
+$("algoritmo").addEventListener("change",e=>setParams({algorithm:e.target.value}));
+$("transformacao").addEventListener("change",e=>setParams({transform:e.target.value}));
+$("tamanho").addEventListener("change",e=>setParams({size:Number(e.target.value)}));
+$("tileable").addEventListener("change",e=>setParams({tileable:e.target.checked}));
+$("inverter").addEventListener("change",e=>setParams({invert:e.target.checked}));
+$("btnSeedAleatoria").onclick=()=>{
+  setParams({seed:Math.floor(Math.random()*100000)});
+  msg("Seed aleatória: "+state.params.seed);
+};
+const aplicarSeedB=v=>{
+  if(!Number.isFinite(v))return;
+  state.params.seedB=Math.round(clamp(v,-999999,999999));
+  sincronizarControles();agendarRender();
+};
+$("seedBRange").addEventListener("input",e=>aplicarSeedB(Number(e.target.value)));
+$("seedBNum").addEventListener("change",e=>aplicarSeedB(Number(e.target.value)));
+$("nomeConjunto").addEventListener("input",e=>{state.name=e.target.value;salvarAutosave();});
+$("btnAddParada").onclick=()=>{
+  state.palette.stops.push({pos:0.5,color:"#14b8a6"});
+  state.palette.name="personalizada";
+  sincronizarControles();renderParadas();agendarRender();
+};
+$("btnBiblioteca").onclick=()=>{
+  const item=exportJSON();
+  item.name=(state.name||"").trim()||"Sem nome";
+  const i=biblioteca.findIndex(b=>b.name.toLowerCase()===item.name.toLowerCase());
+  if(i>=0)biblioteca[i]=item;else biblioteca.push(item);
+  salvarBiblioteca();renderBiblioteca();
+  msg("Guardado na biblioteca: "+item.name);
+};
+$("btnExportar").onclick=()=>{
+  const blob=new Blob([JSON.stringify(exportJSON(),null,2)],{type:"application/json"});
+  baixar(URL.createObjectURL(blob),"noiseforge-parametros.json");
+  msg("JSON exportado: "+state.name);
+};
+$("btnImportar").onclick=()=>$("fileImport").click();
+$("fileImport").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const r=importJSON(await f.text());
+  msg(r.ok?"Importado: "+state.name:"⛔ Importação recusada: "+r.error);
+});
+$("btnPng").onclick=()=>{baixar(pngDataURL(false),"noiseforge-textura.png");
+  msg("PNG da textura exportado ("+state.params.size+"×"+state.params.size+").");};
+$("btnHeightmap").onclick=()=>{baixar(pngDataURL(true),"noiseforge-heightmap.png");
+  msg("Heightmap em tons de cinza exportado ("+state.params.size+"×"+state.params.size+").");};
+$("btnCopiarSnippet").onclick=async()=>{
+  const texto=$("snippet").value;
+  try{
+    await navigator.clipboard.writeText(texto);
+    msg("Snippet copiado para a área de transferência.");
+  }catch(e){
+    $("snippet").select();
+    const ok=document.execCommand&&document.execCommand("copy");
+    msg(ok?"Snippet copiado para a área de transferência."
+      :"Selecione o snippet e copie com Ctrl+C.");
+  }
+};
+
+/* ---------- início ---------- */
+construirControles();
+if(!carregarSalvo()){
+  state={name:"Terreno (heightmap) seed 42",params:clone(USE_PRESETS.terreno.params),
+    palette:clone(PALETTE_PRESETS.terreno)};
+  salvarAutosave();
+}
+atualizarTudo();
+
+/* ---------- API pública (verificação / integração) ---------- */
+window.NoiseForge={
+  getState:()=>clone(state),
+  setParams,applyPreset,applyPalettePreset,
+  sampleAt:(x,y)=>sampleValue(x,y,state.params,state.params.seed),
+  getValues:()=>Array.from(valores),
+  getValuesB:()=>Array.from(valoresB),
+  getStats:()=>estatisticasDe(valores),
+  getStatsB:()=>estatisticasDe(valoresB),
+  getHistogram:()=>[...histogramaContagens],
+  paletteColor:t=>paletteColorDe(state.palette,t),
+  pixelHash,countColors,edgeMeans,
+  exportJSON,importJSON,pngDataURL,
+  snippet:()=>gerarSnippet(),
+  render:()=>{renderizar();}
+};
+</script>
+</body>
+</html>
